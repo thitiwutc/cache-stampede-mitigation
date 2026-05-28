@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+
+<head>
+    <title>Home</title>
+    <style>
+    body {
+        font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+    }
+    </style>
+</head>
+
+<body>
+    <div>Renderer PID: {{ .Pid }}</div>
+    <div>Rendered at: {{ .RenderedAt.Format "2006-01-02T15:04:05Z07:00" }}</div>
+    <div>Random number: {{ .RandomNumber }}</div>
+</body>
+
+</html>
