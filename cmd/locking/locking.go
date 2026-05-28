@@ -103,7 +103,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 				return
 			}
 
-			f, err := custom.ReadFile("./home.html.gotmpl")
+			b, err := custom.ReadFile("./home.html.gotmpl")
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
@@ -111,7 +111,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 				return
 			}
 
-			tmpl, err := template.New("homepage-tmpl").Parse(string(f))
+			tmpl, err := template.New("homepage-tmpl").Parse(string(b))
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
@@ -221,7 +221,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 			}
 
 			log.Println("Refreshing data")
-			f, err := custom.ReadFile("./home.html.gotmpl")
+			b, err := custom.ReadFile("./home.html.gotmpl")
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
@@ -229,7 +229,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 				return
 			}
 
-			tmpl, err := template.New("homepage-tmpl").Parse(string(f))
+			tmpl, err := template.New("homepage-tmpl").Parse(string(b))
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
