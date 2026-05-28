@@ -1,0 +1,81 @@
+// The program spawn multiple processes and distribute traffic among them.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"os/signal"
+	"strconv"
+	"syscall"
+)
+
+func main() {
+	nproc := flag.Uint("nproc", 10, "Number of processes to run")
+	flag.Parse()
+
+	approach := flag.Arg(0)
+	mainPath := ""
+	switch approach {
+	case "locking":
+		mainPath = "./cmd/locking/locking.go"
+	default:
+		fmt.Println("unknown approach: " + approach)
+		os.Exit(1)
+	}
+
+	startPort := 60000
+	cmds := make([]*exec.Cmd, *nproc)
+	defer func() {
+		for _, cmd := range cmds {
+			log.Printf("Terminating process %d\n", cmd.Process.Pid)
+			cmd.Process.Signal(syscall.SIGTERM)
+			cmd.Wait()
+			log.Printf("Terminated process %d\n", cmd.Process.Pid)
+		}
+	}()
+
+	urls := make([]*url.URL, *nproc)
+
+	// Spawn processes
+	for i := range *nproc {
+		cmd := exec.Command("go", "run", mainPath)
+		port := startPort + int(i)
+		cmd.Env = append(os.Environ(), "APP_PORT="+strconv.Itoa(port))
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		err := cmd.Start()
+		if err != nil {
+			break
+		}
+		cmds[i] = cmd
+		urls[i] = &url.URL{
+			Scheme: "http",
+			Host:   net.JoinHostPort("localhost", strconv.Itoa(port)),
+		}
+		log.Printf("Started %s process on port %d\n", approach, port)
+	}
+
+	log.Println("Started all process(es)")
+	sig := make(chan os.Signal, 1)
+
+	go func() {
+		// Start reverse proxy
+		lb := NewLoadBalancer(urls)
+		http.Handle("/", lb)
+		err := http.ListenAndServe(":60100", nil)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(2)
+		}
+		log.Println("Started reverse proxy server")
+	}()
+
+	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
+	<-sig
+}
