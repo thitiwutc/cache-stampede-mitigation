@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cache-stampede-mitigation/internal/cache"
 	"cache-stampede-mitigation/internal/custom"
 	"context"
 	"crypto/rand"
@@ -47,11 +48,9 @@ func main() {
 }
 
 func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
-	homepageKey := "homepage"
-	ttl := 5 * time.Second
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
-		val, err := rdb.Get(ctx, homepageKey).Result()
+		val, err := rdb.Get(ctx, cache.HomepageKey).Result()
 		// Cache miss
 		if errors.Is(err, redis.Nil) {
 			cancel()
@@ -105,7 +104,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 
 			// Cache data
 			ctx, cancel = context.WithTimeout(context.Background(), 1*time.Second)
-			err = rdb.Set(ctx, homepageKey, buf.String(), ttl).Err()
+			err = rdb.Set(ctx, cache.HomepageKey, buf.String(), cache.HomepageKeyTtl).Err()
 			if err != nil {
 				cancel()
 				log.Println(err)

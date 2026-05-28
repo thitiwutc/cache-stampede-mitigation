@@ -13,8 +13,8 @@ func ReadFile(name string) ([]byte, error) {
 		return nil, err
 	}
 	// Simulate slow read
-	log.Println("Sleep 2 seconds to simulate slow read")
-	time.Sleep(2000 * time.Millisecond)
+	log.Println("Sleep 1 seconds to simulate slow read")
+	time.Sleep(1 * time.Second)
 
 	return b, nil
 }

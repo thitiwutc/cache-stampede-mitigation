@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cache-stampede-mitigation/internal/cache"
 	"cache-stampede-mitigation/internal/custom"
 	"context"
 	"crypto/rand"
@@ -27,10 +28,6 @@ func main() {
 		Addr:     "localhost:6379",
 		Password: "", // no password set
 		DB:       0,  // use default DB
-		OnConnect: func(ctx context.Context, cn *redis.Conn) error {
-			log.Println("Connected to Redis")
-			return nil
-		},
 	})
 	defer rdb.Close()
 
@@ -53,10 +50,9 @@ type HomepageCache struct {
 }
 
 func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
-	homepageKey := "homepage"
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
-		val, err := rdb.Get(ctx, homepageKey).Result()
+		val, err := rdb.Get(ctx, cache.HomepageKey).Result()
 		// Cache miss
 		if errors.Is(err, redis.Nil) {
 			cancel()
@@ -78,7 +74,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 			if !locked {
 				time.Sleep(200 * time.Millisecond)
 				ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
-				val, err := rdb.Get(ctx, homepageKey).Result()
+				val, err := rdb.Get(ctx, cache.HomepageKey).Result()
 				if errors.Is(err, redis.Nil) {
 					cancel()
 					log.Println(err)
@@ -166,7 +162,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 
 			// Cache data
 			ctx, cancel = context.WithTimeout(context.Background(), 1*time.Second)
-			err = rdb.Set(ctx, homepageKey, cacheDataJson, 0).Err()
+			err = rdb.Set(ctx, cache.HomepageKey, cacheDataJson, 0).Err()
 			if err != nil {
 				cancel()
 				log.Println(err)
@@ -284,7 +280,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 
 			// Cache data
 			ctx, cancel = context.WithTimeout(context.Background(), 1*time.Second)
-			err = rdb.Set(ctx, homepageKey, cacheDataJson, 0).Err()
+			err = rdb.Set(ctx, cache.HomepageKey, cacheDataJson, 0).Err()
 			if err != nil {
 				cancel()
 				log.Println(err)
