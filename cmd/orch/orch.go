@@ -17,16 +17,50 @@ import (
 )
 
 func main() {
+	pid := os.Getpid()
+	log.SetPrefix("[" + strconv.Itoa(pid) + "][orch] ")
+
 	nproc := flag.Uint("nproc", 10, "Number of processes to run")
 	flag.Parse()
 
 	approach := flag.Arg(0)
-	mainPath := ""
+	serverPath := ""
 	switch approach {
 	case "locking":
-		mainPath = "./cmd/locking"
+		serverPath = "./cmd/locking"
 	case "no-mitigation":
-		mainPath = "./cmd/no-mitigation"
+		serverPath = "./cmd/no-mitigation"
+	case "er":
+		serverPath = "./cmd/external-recomputation/server"
+
+		// Create worker process
+		workerPath := "./cmd/external-recomputation/worker"
+		serverBin := filepath.Join("./bin", approach+"-worker")
+		buildCmd := exec.Command("go", "build", "-o", serverBin, workerPath)
+		buildCmd.Stderr = os.Stderr
+		buildCmd.Stdout = os.Stdout
+		err := buildCmd.Run()
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		cmd := exec.Command(serverBin)
+		cmd.Env = os.Environ()
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		err = cmd.Start()
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		defer func() {
+			log.Printf("Terminating external recomputation worker %d\n", cmd.Process.Pid)
+			cmd.Process.Signal(syscall.SIGTERM)
+			cmd.Wait()
+			log.Printf("Terminated external recomputation worker %d\n", cmd.Process.Pid)
+		}()
+		log.Printf("Started external recomputation worker %d\n", cmd.Process.Pid)
 	default:
 		fmt.Println("unknown approach: " + approach)
 		os.Exit(1)
@@ -46,7 +80,7 @@ func main() {
 	urls := make([]*url.URL, *nproc)
 
 	serverBin := filepath.Join("./bin", approach)
-	buildCmd := exec.Command("go", "build", "-o", serverBin, mainPath)
+	buildCmd := exec.Command("go", "build", "-o", serverBin, serverPath)
 	buildCmd.Stderr = os.Stderr
 	buildCmd.Stdout = os.Stdout
 	err := buildCmd.Run()
