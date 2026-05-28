@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"syscall"
 )
@@ -23,9 +24,9 @@ func main() {
 	mainPath := ""
 	switch approach {
 	case "locking":
-		mainPath = "./cmd/locking/locking.go"
+		mainPath = "./cmd/locking"
 	case "no-mitigation":
-		mainPath = "./cmd/no-mitigation/no-mitigation.go"
+		mainPath = "./cmd/no-mitigation"
 	default:
 		fmt.Println("unknown approach: " + approach)
 		os.Exit(1)
@@ -44,9 +45,19 @@ func main() {
 
 	urls := make([]*url.URL, *nproc)
 
+	serverBin := filepath.Join("./bin", approach)
+	buildCmd := exec.Command("go", "build", "-o", serverBin, mainPath)
+	buildCmd.Stderr = os.Stderr
+	buildCmd.Stdout = os.Stdout
+	err := buildCmd.Run()
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+
 	// Spawn processes
 	for i := range *nproc {
-		cmd := exec.Command("go", "run", mainPath)
+		cmd := exec.Command(serverBin)
 		port := startPort + int(i)
 		cmd.Env = append(os.Environ(), "APP_PORT="+strconv.Itoa(port))
 		cmd.Stdout = os.Stdout
