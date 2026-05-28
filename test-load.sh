@@ -1,5 +1,7 @@
 #/bin/sh
 
+set -e
+
 APPROACH=$1
 
 if [ -z $APPROACH ]; then
@@ -21,6 +23,4 @@ sleep 3s
 k6 run ./k6/script.js
 
 # Terminate server
-echo "ORCH_PID=$ORCH_PID"
 kill $ORCH_PID
-sleep 3
