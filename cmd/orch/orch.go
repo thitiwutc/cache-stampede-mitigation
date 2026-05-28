@@ -24,6 +24,8 @@ func main() {
 	switch approach {
 	case "locking":
 		mainPath = "./cmd/locking/locking.go"
+	case "no-mitigation":
+		mainPath = "./cmd/no-mitigation/no-mitigation.go"
 	default:
 		fmt.Println("unknown approach: " + approach)
 		os.Exit(1)
@@ -68,12 +70,13 @@ func main() {
 		// Start reverse proxy
 		lb := NewLoadBalancer(urls)
 		http.Handle("/", lb)
-		err := http.ListenAndServe(":60100", nil)
+		addr := ":60100"
+		err := http.ListenAndServe(addr, nil)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(2)
 		}
-		log.Println("Started reverse proxy server")
+		log.Println("Started reverse proxy server on " + addr)
 	}()
 
 	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
