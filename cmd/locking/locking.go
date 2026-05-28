@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cache-stampede-mitigation/internal/custom"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -75,7 +76,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 
 			// Wait for the value to be set with timeout.
 			if !locked {
-				time.Sleep(2 * time.Second)
+				time.Sleep(200 * time.Millisecond)
 				ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 				val, err := rdb.Get(ctx, homepageKey).Result()
 				if errors.Is(err, redis.Nil) {
@@ -106,7 +107,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 				return
 			}
 
-			f, err := os.ReadFile("./home.html.gotmpl")
+			f, err := custom.ReadFile("./home.html.gotmpl")
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
@@ -205,7 +206,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 
 		// Refresh stale data
 		if time.Now().After(cacheData.FreshUntil) {
-			log.Println("Data is stale. Refreshing data.")
+			log.Println("Data is stale")
 			// Acquire lock
 			ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 			locked, err := rdb.SetNX(ctx, "homepage-render-lock", "1", 5*time.Second).Result()
@@ -223,7 +224,8 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 				return
 			}
 
-			f, err := os.ReadFile("./home.html.gotmpl")
+			log.Println("Refreshing data")
+			f, err := custom.ReadFile("./home.html.gotmpl")
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)

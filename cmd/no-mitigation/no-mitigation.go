@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cache-stampede-mitigation/internal/custom"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -57,7 +58,7 @@ func renderHtml(pid int, rdb *redis.Client) http.HandlerFunc {
 
 			log.Println("Cache missed. Writing data to cache.")
 
-			f, err := os.ReadFile("./home.html.gotmpl")
+			f, err := custom.ReadFile("./home.html.gotmpl")
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
