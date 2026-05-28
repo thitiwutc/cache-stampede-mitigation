@@ -21,6 +21,8 @@ sleep 3s
 
 # Run load testing script
 k6 run ./k6/script.js
+# Add newline
+echo 
 
 # Terminate server
 kill $ORCH_PID
