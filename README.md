@@ -27,16 +27,16 @@ A hands-on learning of [cache-stampede-mitigation](https://en.wikipedia.org/wiki
 
 This is used as a baseline.
 
-![no-migitation-load-test-result](./no-migitation-load-test-result.png)
+![no-migitation-load-test-result](./docs/no-migitation-load-test-result.png)
 
 ### Locking
 
-![locking-load-test-result.png](./locking-load-test-result.png)
+![locking-load-test-result.png](./docs/locking-load-test-result.png)
 
 ### External recomputation
 
-![external-recomputation-load-test-result](./external-recomputation-load-test-result.png)
+![external-recomputation-load-test-result](./docs/external-recomputation-load-test-result.png)
 
 ### Probabilistic early expiration
 
-![early-expiration-load-test-result](./early-expiration-load-test-result.png)
+![early-expiration-load-test-result](./docs/early-expiration-load-test-result.png)
