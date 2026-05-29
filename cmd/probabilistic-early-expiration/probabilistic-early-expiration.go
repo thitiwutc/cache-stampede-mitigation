@@ -13,6 +13,7 @@ import (
 	"math"
 	"math/rand"
 	"net/http"
+	"net/http/pprof"
 	"os"
 	"strconv"
 	"time"
@@ -31,14 +32,22 @@ func main() {
 	})
 	defer rdb.Close()
 
-	http.Handle("/", http.HandlerFunc(renderHtml(pid, rdb)))
+	mux := http.NewServeMux()
+
+	// pprof routes FIRST
+	mux.HandleFunc("/debug/pprof/", pprof.Index)
+	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
+	mux.Handle("/", http.HandlerFunc(renderHtml(pid, rdb)))
+
 	addr := ":80"
 	if port, ok := os.LookupEnv("APP_PORT"); ok {
 		addr = ":" + port
 	}
 
 	log.Println("Listening on " + addr)
-	err := http.ListenAndServe(addr, nil)
+	err := http.ListenAndServe(addr, mux)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -48,6 +57,9 @@ type CacheValue struct {
 	Data string `json:"data"`
 	// Delta is the time to recompute data.
 	Delta time.Duration `json:"delta"`
+
+	// ExpiredAt is the unix expiry time.
+	ExpiredAt int64 `json:"expired_at"`
 }
 
 // Negative values from Redis EXPIRETIME command.
@@ -58,24 +70,13 @@ const (
 
 func renderHtml(pid int, rdb *redis.Client, optBeta ...float64) http.HandlerFunc {
 	// beta controls how early the expiration is.
-	beta := 1.2
+	beta := 1.0
 	if len(optBeta) > 0 {
 		beta = optBeta[0]
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
-		expiredAt, err := rdb.ExpireTime(ctx, cache.HomepageKey).Result()
-		if err != nil {
-			cancel()
-			log.Println(err)
-			w.WriteHeader(http.StatusInternalServerError)
-			fmt.Fprint(w, http.StatusText(http.StatusInternalServerError))
-			return
-		}
-		cancel()
-
-		ctx, cancel = context.WithTimeout(context.Background(), 1*time.Second)
 		cacheValStr, err := rdb.Get(ctx, cache.HomepageKey).Result()
 		// Set new cache value when cache miss.
 		if errors.Is(err, redis.Nil) {
@@ -123,8 +124,9 @@ func renderHtml(pid int, rdb *redis.Client, optBeta ...float64) http.HandlerFunc
 			}
 
 			cacheVal := CacheValue{
-				Data:  buf.String(),
-				Delta: time.Since(start),
+				Data:      buf.String(),
+				Delta:     time.Since(start),
+				ExpiredAt: time.Now().Add(cache.HomepageKeyTtl).Unix(),
 			}
 
 			cacheValBytes, err := json.Marshal(cacheVal)
@@ -180,10 +182,10 @@ func renderHtml(pid int, rdb *redis.Client, optBeta ...float64) http.HandlerFunc
 			beta *
 			math.Log(rand.Float64()))
 		randNow := time.Now().Add(randDur)
-		if randNow.Unix() > int64(expiredAt.Seconds()) {
+		if randNow.Unix() > cacheVal.ExpiredAt {
 			log.Printf("Expires cache early. randNow=%s expiry=%s\n",
 				randNow.Format("15:04:05"),
-				time.Unix(int64(expiredAt.Seconds()), 0).Format("15:04:05"))
+				time.Unix(cacheVal.ExpiredAt, 0).Format("15:04:05"))
 
 			start := time.Now()
 
@@ -226,8 +228,9 @@ func renderHtml(pid int, rdb *redis.Client, optBeta ...float64) http.HandlerFunc
 			}
 
 			cacheVal = CacheValue{
-				Data:  buf.String(),
-				Delta: time.Since(start),
+				Data:      buf.String(),
+				Delta:     time.Since(start),
+				ExpiredAt: time.Now().Add(cache.HomepageKeyTtl).Unix(),
 			}
 
 			cacheValBytes, err := json.Marshal(cacheVal)
@@ -250,14 +253,6 @@ func renderHtml(pid int, rdb *redis.Client, optBeta ...float64) http.HandlerFunc
 			}
 			cancel()
 			log.Println("Wrote data to cache")
-
-			_, err = buf.WriteTo(w)
-			if err != nil {
-				log.Println(err)
-				w.WriteHeader(http.StatusInternalServerError)
-				fmt.Fprint(w, http.StatusText(http.StatusInternalServerError))
-				return
-			}
 		}
 
 		fmt.Fprint(w, cacheVal.Data)
