@@ -30,6 +30,8 @@ func main() {
 		serverPath = "./cmd/locking"
 	case "no-mitigation":
 		serverPath = "./cmd/no-mitigation"
+	case "pee":
+		serverPath = "./cmd/probabilistic-early-expiration"
 	case "er":
 		serverPath = "./cmd/external-recomputation/server"
 
